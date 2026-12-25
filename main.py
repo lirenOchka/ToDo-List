@@ -66,15 +66,64 @@ def cli_delete_task():
     except ValueError as e:
         print(f"❌ Ошибка: {e}")
 
+def list_tasks(show_done: bool = True, sort_by: str = "id") -> list:
+    """
+    Выводит все задачи в консоль.
 
-def list_tasks():
-    if not tasks:
-        print("📭 Список задач пуст.")
-        return
-    print("\nТекущий список задач:")
-    for t in tasks:
-        status = "✔ выполнено" if t["done"] else "• в работе"
-        print(f"  #{t['id']} [{t['priority']}] {t['title']} — {status}")
+    :param show_done: показывать ли выполненные задачи (False — скрыть их)
+    :param sort_by: сортировка — "id" | "priority" | "created_at"
+    :return: список выведенных задач (удобно для тестов/дальнейшей обработки)
+    """
+    # --- Фильтрация ---
+    visible = tasks if show_done else [t for t in tasks if not t["done"]]
+
+    if not visible:
+        print("📭 Список задач пуст." if show_done else "📭 Нет активных задач.")
+        return []
+
+    # --- Сортировка ---
+    if sort_by == "id":
+        visible = sorted(visible, key=lambda t: t["id"])
+    elif sort_by == "priority":
+        # высокий → обычный → низкий
+        order = {"высокий": 0, "обычный": 1, "низкий": 2}
+        visible = sorted(visible, key=lambda t: (order[t["priority"]], t["id"]))
+    elif sort_by == "created_at":
+        visible = sorted(visible, key=lambda t: t["created_at"])
+    else:
+        raise ValueError(f"Неизвестный способ сортировки: {sort_by}")
+
+    # --- Вывод ---
+    total = len(tasks)
+    done_count = sum(1 for t in tasks if t["done"])
+    print(f"\n📋 Задачи ({len(visible)} из {total} | выполнено: {done_count}):")
+    print("─" * 60)
+
+    for t in visible:
+        mark = "✔" if t["done"] else "○"
+        prio_icon = {"высокий": "🔴", "обычный": "🟡", "низкий": "🟢"}[t["priority"]]
+        title = t["title"]
+        # если задача выполнена — зачёркиваем визуально
+        if t["done"]:
+            title = f"~{title}~"
+        print(f"  #{t['id']:<3} {mark} {prio_icon} [{t['priority']:<7}] {title}")
+        print(f"        создано: {t['created_at']}")
+
+    print("─" * 60)
+    return visible
+
+
+def cli_list_tasks():
+    """CLI-обёртка: спрашивает фильтр и сортировку, потом показывает список."""
+    show_done_raw = input("Показывать выполненные? (д/н) [д]: ").strip().lower()
+    show_done = show_done_raw != "н"
+
+    sort_raw = input("Сортировка (id/priority/created_at) [id]: ").strip().lower() or "id"
+
+    try:
+        list_tasks(show_done=show_done, sort_by=sort_raw)
+    except ValueError as e:
+        print(f"❌ Ошибка: {e}")
 
 
 if __name__ == "__main__":
@@ -84,3 +133,5 @@ if __name__ == "__main__":
 
     cli_delete_task()
     list_tasks()
+
+    
